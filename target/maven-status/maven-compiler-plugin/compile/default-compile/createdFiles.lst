@@ -1,2 +1,5 @@
+com/orderpulse/OrderEvent.class
 com/orderpulse/OrderPulseApplication.class
+com/orderpulse/OrderRepository.class
 com/orderpulse/OrderConsumer.class
+com/orderpulse/DatabaseConnectionTest.class

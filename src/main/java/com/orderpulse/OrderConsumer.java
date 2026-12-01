@@ -9,12 +9,13 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
+
+import tools.jackson.databind.ObjectMapper;
 
 public class OrderConsumer {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
 
         String consumerName =
             args.length > 0 ? args[0] : "consumer-1";
@@ -26,9 +27,10 @@ public class OrderConsumer {
             "localhost:9092"
         );
 
+        // New group to isolate our database integration experiment.
         properties.put(
             ConsumerConfig.GROUP_ID_CONFIG,
-            "order-projection"
+            "order-projection-db"
         );
 
         properties.put(
@@ -51,10 +53,15 @@ public class OrderConsumer {
             "false"
         );
 
+        // Ignore historical string-format messages.
+        // This applies because this is a new consumer group.
         properties.put(
             ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-            "earliest"
+            "latest"
         );
+
+        ObjectMapper objectMapper = new ObjectMapper();
+        OrderRepository repository = new OrderRepository();
 
         try (KafkaConsumer<String, String> consumer =
                  new KafkaConsumer<>(properties)) {
@@ -63,9 +70,7 @@ public class OrderConsumer {
                 Collections.singletonList("order-events")
             );
 
-            System.out.println(
-                consumerName + " started"
-            );
+            System.out.println(consumerName + " started");
 
             long deadline =
                 System.currentTimeMillis() + 90_000;
@@ -77,15 +82,26 @@ public class OrderConsumer {
 
                 for (ConsumerRecord<String, String> record : records) {
 
-                    System.out.println("Consumer Name : "+consumerName);
-                    System.out.println("OrderId : "+record.key());
-                    System.out.println("Event : "+record.value());
-                    System.out.println("Partition : "+record.partition());
-                    System.out.println("Offset : "+record.offset());
+                    OrderEvent event = objectMapper.readValue(
+                        record.value(),
+                        OrderEvent.class
+                    );
 
-                    System.out.println("----------------------------");
+                    boolean processed =
+                        repository.processEvent(event);
+
+                    System.out.println(
+                        "Order: " + event.getOrderId()
+                        + " | Event: " + event.getEventType()
+                        + " | Event ID: " + event.getEventId()
+                        + " | Partition: " + record.partition()
+                        + " | Offset: " + record.offset()
+                        + " | Result: "
+                        + (processed ? "PROCESSED" : "DUPLICATE_SKIPPED")
+                    );
                 }
 
+                // Commit only after the entire batch succeeds.
                 consumer.commitSync();
             }
         }

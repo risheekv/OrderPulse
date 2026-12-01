@@ -1,3 +1,4 @@
+
 package com.orderpulse;
 
 import java.util.Properties;
@@ -7,6 +8,8 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.serialization.StringSerializer;
+
+import tools.jackson.databind.ObjectMapper;
 
 public class OrderPulseApplication {
 
@@ -35,30 +38,37 @@ public class OrderPulseApplication {
         try (KafkaProducer<String, String> producer =
                  new KafkaProducer<>(properties)) {
 
-                        String[][] events = {
-                {"ORD-101", "ORDER_CREATED|sequence=1"},
-                {"ORD-101", "PAYMENT_COMPLETED|sequence=2"},
-                {"ORD-101", "ORDER_SHIPPED|sequence=3"},
-                {"ORD-202", "ORDER_CREATED|sequence=1"},
-                {"ORD-202", "PAYMENT_COMPLETED|sequence=2"},
-                {"ORD-303", "ORDER_CREATED|sequence=1"}
+            ObjectMapper objectMapper = new ObjectMapper();
+
+            OrderEvent[] events = {
+                new OrderEvent("evt-ORD-101-1", "ORD-101", "ORDER_CREATED", 1),
+                new OrderEvent("evt-ORD-101-2", "ORD-101", "PAYMENT_COMPLETED", 2),
+                new OrderEvent("evt-ORD-101-3", "ORD-101", "ORDER_SHIPPED", 3),
+
+                new OrderEvent("evt-ORD-202-1", "ORD-202", "ORDER_CREATED", 1),
+                new OrderEvent("evt-ORD-202-2", "ORD-202", "PAYMENT_COMPLETED", 2),
+
+                new OrderEvent("evt-ORD-303-1", "ORD-303", "ORDER_CREATED", 1)
             };
 
-            for (String[] event : events) {
+            for (OrderEvent event : events) {
 
-                String orderId = event[0];
-                String eventPayload = event[1];
+                String json = objectMapper.writeValueAsString(event);
 
                 ProducerRecord<String, String> record =
-                    new ProducerRecord<>("order-events", orderId, eventPayload);
+                    new ProducerRecord<>(
+                        "order-events",
+                        event.getOrderId(),
+                        json
+                    );
 
                 RecordMetadata metadata = producer.send(record).get();
 
                 System.out.println(
-                    "Order: " + orderId +
-                    " | Event: " + eventPayload +
-                    " | Partition: " + metadata.partition() +
-                    " | Offset: " + metadata.offset()
+                    "Event ID: " + event.getEventId()
+                    + " | Order: " + event.getOrderId()
+                    + " | Partition: " + metadata.partition()
+                    + " | Offset: " + metadata.offset()
                 );
             }
         }
