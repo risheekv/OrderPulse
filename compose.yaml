@@ -1,0 +1,22 @@
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: orderpulse-kafka
+    ports:
+      - "9092:9092"
+
+  postgres:
+    image: postgres:17
+    container_name: orderpulse-postgres
+    environment:
+      POSTGRES_DB: orderpulse
+      POSTGRES_USER: orderpulse
+      POSTGRES_PASSWORD: orderpulse_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - orderpulse_pgdata:/var/lib/postgresql/data
+
+volumes:
+  orderpulse_pgdata:
